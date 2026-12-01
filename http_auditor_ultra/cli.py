@@ -20,7 +20,7 @@ from http_auditor_ultra.fingerprint import detect_technologies, fingerprint
 from http_auditor_ultra.harvester import harvest_html
 from http_auditor_ultra.headers import analyze_headers
 from http_auditor_ultra.logging_config import setup_logging
-from http_auditor_ultra.reporter import build_report, write_csv, write_html, write_json, write_sarif
+from http_auditor_ultra.reporter import build_report, format_console, write_csv, write_html, write_json, write_sarif
 from http_auditor_ultra.scanner import discover_paths, enumerate_subdomains, scan_ports
 from http_auditor_ultra.tls_auditor import audit_tls
 from http_auditor_ultra.utils import Finding, host_of, normalize_url, severity_at_or_above
@@ -260,6 +260,9 @@ def build_parser() -> argparse.ArgumentParser:
     outputs.add_argument("--sarif", dest="sarif_path", default=None)
     outputs.add_argument("--diff", dest="diff_path", default=None,
                          help="Compare against a previous JSON report")
+    outputs.add_argument("--quiet", action="store_true",
+                         help="Print only a one-line summary per target "
+                              "instead of the full terminal report")
 
     parser.add_argument("--fail-on", default=None,
                         choices=["critical", "high", "medium", "low", "info"],
@@ -328,19 +331,22 @@ async def _run(args: argparse.Namespace) -> int:
                 })
                 continue
             entries.append(entry)
-            counts: dict[str, int] = {}
-            for finding in entry["findings"]:
-                sev = finding["severity"]
-                counts[sev] = counts.get(sev, 0) + 1
-            print(
-                f"{entry['url']}  score {entry['score']}/100 "
-                f"(grade {entry['grade']})  status {entry['status_code']}  "
-                f"findings: "
-                + (", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
-                   or "none")
-            )
+            if args.quiet:
+                counts: dict[str, int] = {}
+                for finding in entry["findings"]:
+                    sev = finding["severity"]
+                    counts[sev] = counts.get(sev, 0) + 1
+                print(
+                    f"{entry['url']}  score {entry['score']}/100 "
+                    f"(grade {entry['grade']})  status {entry['status_code']}  "
+                    f"findings: "
+                    + (", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+                       or "none")
+                )
 
     report = build_report(entries)
+    if not args.quiet:
+        print(format_console(report, color=sys.stdout.isatty()))
     if args.json_path:
         write_json(report, args.json_path)
     if args.csv_path:

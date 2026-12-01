@@ -1,13 +1,17 @@
-# 🛡️ HTTP Auditor Ultra v5.0.0
+# 🛡️ HTTP Auditor Ultra v5.1.0
 
 > Advanced HTTP security auditing framework for **authorised** assessments — deep header/CSP analysis, cookie & CORS probing, TLS and DNS/email-security audits, WAF/tech fingerprinting, CVE matching, and CI-ready reporting.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?style=flat-square&logo=python)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 ![Tests](https://img.shields.io/badge/Tests-110%20passed-brightgreen?style=flat-square)
-![Version](https://img.shields.io/badge/Version-5.0.0-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Version-5.1.0-orange?style=flat-square)
 
 ---
+
+## ✨ What's new in v5.1.0
+
+- **Full terminal report** — the CLI now prints the complete audit in the terminal: score bar and grade, every actionable finding grouped by severity with its evidence and fix, and a summary footer. The old one-line output is still available with `--quiet`.
 
 ## ✨ What's new in v5.0.0
 

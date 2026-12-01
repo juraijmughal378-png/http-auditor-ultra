@@ -34,7 +34,7 @@ def _target():
 
 def test_build_report_summary():
     report = build_report([_target()])
-    assert report["metadata"]["version"] == "5.0.0"
+    assert report["metadata"]["version"] == "5.1.0"
     assert report["summary"]["total_findings"] == 2
     assert report["summary"]["findings_by_severity"]["high"] == 1
     assert report["summary"]["findings_by_severity"]["info"] == 1
@@ -83,3 +83,32 @@ def test_html_escapes_markup_in_findings():
     page = render_html(build_report([target]))
     assert "<script>alert(1)</script>" not in page
     assert "&lt;script&gt;" in page
+
+
+def test_format_console_full_report():
+    from http_auditor_ultra.reporter import build_report, format_console
+    report = build_report([{
+        "target": "https://example.com", "url": "https://example.com",
+        "host": "example.com", "status_code": 200, "http_version": "2",
+        "score": 49, "grade": "F",
+        "findings": [
+            {"module": "headers", "severity": "high",
+             "title": "Missing Content-Security-Policy",
+             "evidence": "No CSP header in response",
+             "remediation": "Add a Content-Security-Policy header",
+             "confidence": "high", "reference": ""},
+            {"module": "webchecks", "severity": "info",
+             "title": "security.txt not found", "evidence": "",
+             "remediation": "", "confidence": "high", "reference": ""},
+        ],
+        "modules": {},
+    }])
+    text = format_console(report)
+    assert "HTTP AUDITOR ULTRA" in text
+    assert "49/100" in text and "grade F" in text
+    assert "[HIGH]" in text and "Missing Content-Security-Policy" in text
+    assert "Evidence:" in text and "Fix:" in text
+    assert "security.txt not found" in text
+    assert "SUMMARY" in text
+    colored = format_console(report, color=True)
+    assert "\033[" in colored

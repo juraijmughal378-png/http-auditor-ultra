@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "http-auditor-ultra"
-version = "5.0.0"
+version = "5.1.0"
 description = "Advanced HTTP security auditing framework — deep header/CSP analysis, cookies, active CORS, TLS, DNS & email security, WAF/tech fingerprinting, CVE (OSV + CISA KEV), soft-404-aware discovery, SARIF/JSON/CSV/HTML reports and scan diffing."
 readme = "README.md"
 license = { text = "MIT" }

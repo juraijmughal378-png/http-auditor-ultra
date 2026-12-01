@@ -17,6 +17,7 @@ import html
 import io
 import json
 import re
+import textwrap
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -233,3 +234,104 @@ def render_html(report: dict) -> str:
 
 def write_html(report: dict, path: str | Path) -> None:
     Path(path).write_text(render_html(report), encoding="utf-8")
+
+
+# ------------------------------------------------------------------- console
+
+_SEV_STYLE: dict[str, tuple[str, str]] = {
+    "critical": ("CRITICAL", "1;91"),
+    "high": ("HIGH", "91"),
+    "medium": ("MEDIUM", "93"),
+    "low": ("LOW", "96"),
+    "info": ("INFO", "90"),
+}
+
+
+def _paint(text: str, code: str, color: bool) -> str:
+    return f"\033[{code}m{text}\033[0m" if color else text
+
+
+def _score_bar(score: int, width: int = 25) -> str:
+    filled = round(max(0, min(100, score)) / 100 * width)
+    return "█" * filled + "░" * (width - filled)
+
+
+def _wrap(text: str, indent: str) -> list[str]:
+    return textwrap.wrap(text, width=100, initial_indent=indent,
+                         subsequent_indent=indent) or [indent.rstrip()]
+
+
+def format_console(report: dict, *, color: bool = False) -> str:
+    """Render the full audit as a readable terminal report.
+
+    Actionable severities (low and above) get a full block with evidence and
+    remediation; info findings are listed compactly, one line each.
+    """
+    meta = report.get("metadata", {})
+    out: list[str] = []
+    out.append("=" * 72)
+    out.append(_paint(
+        f"  HTTP AUDITOR ULTRA v{meta.get('version', __version__)}"
+        " — authorised security audit", "1", color))
+    out.append("=" * 72)
+
+    for target in report.get("targets", []):
+        findings = target.get("findings", [])
+        by_sev: dict[str, list[dict]] = {sev: [] for sev in SEVERITIES}
+        for finding in findings:
+            by_sev.setdefault(finding.get("severity", "info"),
+                              []).append(finding)
+        score = target.get("score", 0)
+        grade = target.get("grade", "F")
+        grade_code = "92" if score >= 90 else "93" if score >= 60 else "91"
+
+        out.append("")
+        out.append(_paint(f"TARGET  {target.get('url', '')}", "1", color))
+        status = target.get("status_code")
+        http_v = target.get("http_version") or "?"
+        http_label = http_v if str(http_v).upper().startswith("HTTP") \
+            else f"HTTP {http_v}"
+        out.append(f"        status {status} · {http_label}")
+        out.append(
+            "        score  "
+            + _paint(f"{_score_bar(score)} {score}/100", grade_code, color)
+            + f"  grade {_paint(grade, grade_code, color)}")
+        counts = ", ".join(
+            f"{sev}={len(by_sev[sev])}" for sev in SEVERITIES if by_sev[sev])
+        out.append(f"        findings: {counts or 'none'}")
+        out.append("-" * 72)
+
+        for sev in SEVERITIES:
+            group = by_sev.get(sev, [])
+            if not group:
+                continue
+            label, code = _SEV_STYLE[sev]
+            if sev == "info":
+                out.append(_paint(f"[{label}]", code, color))
+                for finding in group:
+                    out.append(f"  · [{finding.get('module', '')}] "
+                               f"{finding.get('title', '')}")
+                continue
+            for finding in group:
+                out.append(
+                    _paint(f"[{label}]", code, color)
+                    + f" [{finding.get('module', '')}] "
+                      f"{finding.get('title', '')}")
+                evidence = (finding.get("evidence") or "").strip()
+                if evidence:
+                    out.extend(_wrap(f"Evidence: {evidence}", "    "))
+                remediation = (finding.get("remediation") or "").strip()
+                if remediation:
+                    out.extend(_wrap(f"Fix: {remediation}", "    "))
+                out.append("")
+
+    summary = report.get("summary", {})
+    by_sev_total = summary.get("findings_by_severity", {})
+    total = summary.get("total_findings", 0)
+    out.append("=" * 72)
+    parts = ", ".join(f"{sev}={by_sev_total.get(sev, 0)}"
+                      for sev in SEVERITIES if by_sev_total.get(sev, 0))
+    out.append(f"SUMMARY  {summary.get('targets', 0)} target(s) · "
+               f"{total} finding(s)" + (f" · {parts}" if parts else ""))
+    out.append("=" * 72)
+    return "\n".join(out)
