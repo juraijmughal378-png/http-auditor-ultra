@@ -1,26 +1,24 @@
-"""Logging configuration for HTTP Auditor Ultra."""
+"""Logging setup for HTTP Auditor Ultra."""
 
 from __future__ import annotations
 
 import logging
 import sys
 
+_CONFIGURED = False
 
-def configure_logging(level: str = "INFO") -> None:
-    """Configure root logger — all output to stderr to keep stdout clean."""
-    numeric_level = getattr(logging, level.upper(), None)
-    if not isinstance(numeric_level, int):
-        raise ValueError(f"Invalid log level: {level!r}")
 
-    logging.basicConfig(
-        level=numeric_level,
-        format="%(asctime)s [%(levelname)-7s] %(name)s: %(message)s",
-        datefmt="%H:%M:%S",
-        stream=sys.stderr,
-        force=True,
-    )
-
-    for name in ("httpx", "httpcore", "hpack", "h2"):
-        logging.getLogger(name).setLevel(logging.WARNING)
-
-    logging.getLogger("http_auditor_ultra").setLevel(numeric_level)
+def setup_logging(level: str = "INFO") -> logging.Logger:
+    """Configure package logging to stderr (stdout stays machine-clean)."""
+    global _CONFIGURED
+    logger = logging.getLogger("http_auditor_ultra")
+    if not _CONFIGURED:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s", "%H:%M:%S")
+        )
+        logger.addHandler(handler)
+        logger.propagate = False
+        _CONFIGURED = True
+    logger.setLevel(getattr(logging, level.upper(), logging.INFO))
+    return logger

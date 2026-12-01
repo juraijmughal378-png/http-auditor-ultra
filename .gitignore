@@ -1,5 +1,8 @@
-dist/
-build/
-*.egg-info/
 __pycache__/
+*.egg-info/
+.venv/
 .pytest_cache/
+*.json
+*.html
+*.sarif
+!docs/

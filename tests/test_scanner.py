@@ -1,64 +1,43 @@
-"""Tests for scanner module."""
+"""Tests for soft-404 calibration logic."""
 
-from __future__ import annotations
+from http_auditor_ultra.scanner import Baseline, path_is_real
+from http_auditor_ultra.utils import body_digest
 
-import pytest
-
-from http_auditor_ultra.config import AuditorConfig
-from http_auditor_ultra.scanner import (
-    PathResult,
-    ScanResult,
-    SubdomainResult,
-    discover_paths,
-    scan_ports,
-)
+BASE = [Baseline(status=404, length=512, digest=body_digest("not found page"))]
 
 
-class TestDataClasses:
-    def test_scan_result_to_dict(self) -> None:
-        r = ScanResult(host="example.com", port=443, open=True, service="HTTPS")
-        d = r.to_dict()
-        assert d["host"] == "example.com"
-        assert d["port"] == 443
-        assert d["open"] is True
-        assert d["service"] == "HTTPS"
-
-    def test_subdomain_result_to_dict(self) -> None:
-        r = SubdomainResult(subdomain="admin.example.com", resolved="1.2.3.4", source="dns")
-        d = r.to_dict()
-        assert d["subdomain"] == "admin.example.com"
-        assert d["resolved"] == "1.2.3.4"
-        assert d["source"] == "dns"
-
-    def test_path_result_to_dict(self) -> None:
-        r = PathResult(url="https://example.com/admin", status_code=200, size=512)
-        d = r.to_dict()
-        assert d["url"] == "https://example.com/admin"
-        assert d["status_code"] == 200
-        assert d["size"] == 512
+def test_same_404_shape_is_not_real():
+    assert path_is_real(BASE, 404, 512, body_digest("not found page")) is False
 
 
-@pytest.mark.asyncio
-async def test_scan_ports_closed() -> None:
-    """Scanning ports on a non-routable address should return all closed."""
-    results = await scan_ports("192.0.2.1", [80, 443], timeout=0.3)
-    assert len(results) == 2
-    assert all(not r.open for r in results)
+def test_404_status_filtered_even_with_new_body():
+    # 404 is not an "interesting" status regardless of body.
+    assert path_is_real(BASE, 404, 9999, "differentdigest") is False
 
 
-@pytest.mark.asyncio
-async def test_discover_paths_unreachable() -> None:
-    """Path discovery on unreachable host returns empty list gracefully."""
-    config = AuditorConfig(
-        timeout=0.5,
-        max_retries=0,
-        max_concurrent=3,
-        verify_ssl=False,
-        follow_redirects=False,
-    )
-    results = await discover_paths(
-        "https://192.0.2.1",
-        ["admin", "login"],
-        config,
-    )
-    assert isinstance(results, list)
+def test_genuine_200_is_real():
+    assert path_is_real(BASE, 200, 512, body_digest("not found page")) is True
+
+
+def test_soft404_same_status_same_length_is_not_real():
+    spa_base = [Baseline(status=200, length=1000, digest="aaaa")]
+    # Same status, near-identical length → the SPA fallback page again.
+    assert path_is_real(spa_base, 200, 1020, "bbbb") is False
+
+
+def test_soft404_different_length_is_real():
+    spa_base = [Baseline(status=200, length=1000, digest="aaaa")]
+    assert path_is_real(spa_base, 200, 5000, "bbbb") is True
+
+
+def test_error_status_not_real():
+    assert path_is_real(BASE, 500, 100, "x") is False
+
+
+def test_forbidden_is_real():
+    assert path_is_real(BASE, 403, 300, "forbidden-body") is True
+
+
+def test_no_baseline_still_filters_by_status():
+    assert path_is_real([], 200, 100, "x") is True
+    assert path_is_real([], 404, 100, "x") is False

@@ -1,87 +1,68 @@
-"""Tests for CLI argument parsing."""
+"""Tests for CLI exit-code semantics and argument parsing."""
 
-from __future__ import annotations
-
-from pathlib import Path
-
-import pytest
-
-from http_auditor_ultra.cli import build_parser, config_from_namespace, parse_args
+from http_auditor_ultra.cli import build_parser, compute_exit_code
 
 
-class TestArgparse:
-    def test_minimal(self) -> None:
-        ns = parse_args(["https://example.com"])
-        assert ns.target == "https://example.com"
-
-    def test_all_ultra_flags(self) -> None:
-        ns = parse_args([
-            "https://example.com",
-            "--subdomains",
-            "--scan-ports",
-            "--discover-paths",
-            "--no-tls",
-            "--no-fingerprint",
-        ])
-        assert ns.subdomain_enum_enabled is True
-        assert ns.port_scan_enabled is True
-        assert ns.path_discovery_enabled is True
-        assert ns.tls_audit_enabled is False
-        assert ns.fingerprint_enabled is False
-
-    def test_output_flags(self) -> None:
-        ns = parse_args([
-            "https://example.com",
-            "--json", "out.json",
-            "--csv", "out.csv",
-            "--html", "out.html",
-        ])
-        assert ns.output_json == Path("out.json")
-        assert ns.output_csv == Path("out.csv")
-        assert ns.output_html == Path("out.html")
-
-    def test_custom_ports(self) -> None:
-        ns = parse_args(["https://example.com", "--custom-ports", "80,443,8080"])
-        assert ns.custom_ports == [80, 443, 8080]
-
-    def test_version(self) -> None:
-        with pytest.raises(SystemExit) as exc:
-            parse_args(["--version"])
-        assert exc.value.code == 0
-
-    def test_no_verify_ssl(self) -> None:
-        ns = parse_args(["https://example.com", "--no-verify-ssl"])
-        assert ns.verify_ssl is False
+def _report(findings, error=False):
+    target = {"host": "example.com", "url": "https://example.com",
+              "findings": findings}
+    if error:
+        target["error"] = "unreachable"
+    return {"targets": [target]}
 
 
-class TestConfigFromNamespace:
-    def test_defaults(self) -> None:
-        ns = parse_args(["https://example.com"])
-        cfg = config_from_namespace(ns)
-        assert cfg.timeout == 30.0
-        assert cfg.max_retries == 3
-        assert cfg.log_level == "INFO"
+def test_exit_clean_is_zero():
+    assert compute_exit_code(_report([]), "high", False) == 0
 
-    def test_cli_overrides(self) -> None:
-        ns = parse_args([
-            "https://example.com",
-            "--timeout", "45",
-            "--max-retries", "5",
-            "--log-level", "DEBUG",
-        ])
-        cfg = config_from_namespace(ns)
-        assert cfg.timeout == 45.0
-        assert cfg.max_retries == 5
-        assert cfg.log_level == "DEBUG"
 
-    def test_custom_ports_become_tuple(self) -> None:
-        ns = parse_args(["https://example.com", "--custom-ports", "80,443"])
-        cfg = config_from_namespace(ns)
-        assert isinstance(cfg.common_ports, tuple)
-        assert cfg.common_ports == (80, 443)
+def test_exit_info_only_is_zero():
+    report = _report([{"severity": "info"}])
+    assert compute_exit_code(report, "high", False) == 0
 
-    def test_ultra_flags_enabled(self) -> None:
-        ns = parse_args(["https://example.com", "--subdomains", "--scan-ports"])
-        cfg = config_from_namespace(ns)
-        assert cfg.subdomain_enum_enabled is True
-        assert cfg.port_scan_enabled is True
+
+def test_exit_high_finding_is_one():
+    report = _report([{"severity": "high"}])
+    assert compute_exit_code(report, "high", False) == 1
+
+
+def test_exit_medium_below_threshold_is_zero():
+    report = _report([{"severity": "medium"}])
+    assert compute_exit_code(report, "high", False) == 0
+    assert compute_exit_code(report, "medium", False) == 1
+
+
+def test_exit_critical_trips_low_threshold():
+    report = _report([{"severity": "critical"}])
+    assert compute_exit_code(report, "low", False) == 1
+
+
+def test_exit_all_targets_error_is_two():
+    report = _report([{"severity": "medium"}], error=True)
+    assert compute_exit_code(report, "high", False) == 2
+
+
+def test_exit_no_targets_is_two():
+    assert compute_exit_code({"targets": []}, "high", False) == 2
+
+
+def test_exit_fatal_is_two():
+    assert compute_exit_code(_report([]), "high", True) == 2
+
+
+def test_parser_defaults():
+    args = build_parser().parse_args(["example.com"])
+    assert args.target == "example.com"
+    assert args.cors is False
+    assert args.cve is False
+    assert args.fail_on is None
+
+
+def test_parser_module_flags():
+    args = build_parser().parse_args(
+        ["example.com", "--cors", "--cve", "--scan-ports",
+         "--custom-ports", "80,443", "--fail-on", "medium", "--sarif", "o.sarif"]
+    )
+    assert args.cors and args.cve and args.scan_ports
+    assert args.custom_ports == "80,443"
+    assert args.fail_on == "medium"
+    assert args.sarif_path == "o.sarif"

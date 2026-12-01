@@ -1,107 +1,85 @@
-"""Tests for reporter module."""
-
-from __future__ import annotations
+"""Tests for JSON/CSV/HTML/SARIF report generation."""
 
 import json
-import tempfile
-from pathlib import Path
-from typing import List
 
-import pytest
-
-from http_auditor_ultra.client import AuditResult
-from http_auditor_ultra.config import AuditorConfig
-from http_auditor_ultra.reporter import AuditReport
-from http_auditor_ultra.utils import AuditStatistics
+from http_auditor_ultra.reporter import (
+    build_report,
+    build_sarif,
+    render_html,
+    write_csv,
+    write_json,
+)
 
 
-@pytest.fixture
-def sample_results() -> List[AuditResult]:
-    return [
-        AuditResult(url="https://example.com/", status_code=200, response_time=0.1,
-                    content_length=1024, server="nginx", waf_name="Cloudflare",
-                    tech_stack=["Nginx", "PHP"]),
-        AuditResult(url="https://example.com/404", status_code=404, response_time=0.05),
-        AuditResult(url="https://example.com/err", error="Connection refused"),
-    ]
+def _target():
+    return {
+        "target": "https://example.com",
+        "url": "https://example.com",
+        "host": "example.com",
+        "status_code": 200,
+        "http_version": "HTTP/2",
+        "score": 42,
+        "grade": "F",
+        "findings": [
+            {"module": "headers", "title": "CSP missing", "severity": "high",
+             "evidence": "no header", "remediation": "add one",
+             "confidence": "high", "reference": ""},
+            {"module": "dns", "title": "No CAA", "severity": "info",
+             "evidence": "", "remediation": "", "confidence": "high",
+             "reference": ""},
+        ],
+        "modules": {"headers": {}},
+    }
 
 
-@pytest.fixture
-def sample_stats() -> AuditStatistics:
-    s = AuditStatistics(total_urls=3, successful=1, failed=1, retried=1, total_time_sec=2.0)
-    s.record_status(200)
-    s.record_status(404)
-    s.wafs_detected = 1
-    return s
+def test_build_report_summary():
+    report = build_report([_target()])
+    assert report["metadata"]["version"] == "5.0.0"
+    assert report["summary"]["total_findings"] == 2
+    assert report["summary"]["findings_by_severity"]["high"] == 1
+    assert report["summary"]["findings_by_severity"]["info"] == 1
 
 
-@pytest.fixture
-def report(sample_results: List[AuditResult], sample_stats: AuditStatistics) -> AuditReport:
-    return AuditReport(
-        results=sample_results,
-        statistics=sample_stats,
-        config=AuditorConfig(),
-    )
+def test_sarif_shape():
+    sarif = build_sarif(build_report([_target()]))
+    assert sarif["version"] == "2.1.0"
+    run = sarif["runs"][0]
+    assert run["tool"]["driver"]["name"] == "HTTP Auditor Ultra"
+    assert len(run["tool"]["driver"]["rules"]) == 2
+    assert len(run["results"]) == 2
+    levels = {r["ruleId"]: r["level"] for r in run["results"]}
+    assert any(level == "error" for level in levels.values())
+    assert any(level == "note" for level in levels.values())
 
 
-class TestAuditReport:
-    def test_summary_text(self, report: AuditReport) -> None:
-        s = report.summary_text()
-        assert "HTTP Auditor Ultra" in s
-        assert "3" in s
-        assert "WAFs detected" in s
+def test_json_round_trip(tmp_path):
+    report = build_report([_target()])
+    path = tmp_path / "report.json"
+    write_json(report, path)
+    loaded = json.loads(path.read_text())
+    assert loaded["targets"][0]["host"] == "example.com"
 
-    def test_to_json_string(self, report: AuditReport) -> None:
-        j = report.to_json()
-        assert j is not None
-        data = json.loads(j)
-        assert "results" in data
-        assert "tls_audit" in data
-        assert "subdomains" in data
-        assert "port_scan" in data
-        assert "paths_discovered" in data
-        assert len(data["results"]) == 3
 
-    def test_to_json_file(self, report: AuditReport) -> None:
-        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-            p = Path(f.name)
-        try:
-            assert report.to_json(p) is None
-            data = json.loads(p.read_text())
-            assert len(data["results"]) == 3
-        finally:
-            p.unlink(missing_ok=True)
+def test_csv_rows(tmp_path):
+    report = build_report([_target()])
+    path = tmp_path / "report.csv"
+    write_csv(report, path)
+    lines = path.read_text().strip().splitlines()
+    assert lines[0].startswith("target,module,severity")
+    assert len(lines) == 3  # header + 2 findings
 
-    def test_to_csv_string(self, report: AuditReport) -> None:
-        csv_str = report.to_csv()
-        assert csv_str is not None
-        assert "url,status_code" in csv_str
-        assert "https://example.com/" in csv_str
 
-    def test_to_csv_file(self, report: AuditReport) -> None:
-        with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as f:
-            p = Path(f.name)
-        try:
-            assert report.to_csv(p) is None
-            content = p.read_text()
-            assert "url,status_code" in content
-        finally:
-            p.unlink(missing_ok=True)
+def test_html_render_escapes_and_contains_score():
+    report = build_report([_target()])
+    page = render_html(report)
+    assert "example.com" in page
+    assert "42" in page
+    assert "CSP missing" in page
 
-    def test_to_html_string(self, report: AuditReport) -> None:
-        html = report.to_html()
-        assert html is not None
-        assert "HTTP Auditor Ultra" in html
-        assert "https://example.com/" in html
-        assert "Cloudflare" in html
-        assert "<table>" in html
 
-    def test_to_html_file(self, report: AuditReport) -> None:
-        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
-            p = Path(f.name)
-        try:
-            assert report.to_html(p) is None
-            content = p.read_text()
-            assert "<!DOCTYPE html>" in content
-        finally:
-            p.unlink(missing_ok=True)
+def test_html_escapes_markup_in_findings():
+    target = _target()
+    target["findings"][0]["title"] = "<script>alert(1)</script>"
+    page = render_html(build_report([target]))
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;" in page

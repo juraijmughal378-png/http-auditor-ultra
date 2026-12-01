@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "http-auditor-ultra"
+version = "5.0.0"
+description = "Advanced HTTP security auditing framework — deep header/CSP analysis, cookies, active CORS, TLS, DNS & email security, WAF/tech fingerprinting, CVE (OSV + CISA KEV), soft-404-aware discovery, SARIF/JSON/CSV/HTML reports and scan diffing."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "juraij_mughal", email = "juraijmughal378@gmail.com" },
+]
+keywords = ["security", "auditing", "http", "headers", "csp", "cors", "tls", "dns", "waf", "cve", "pentesting", "reconnaissance"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: System :: Networking :: Monitoring",
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "httpx[http2]>=0.27.0,<1.0.0",
+    "pyyaml>=6.0",
+    "cryptography>=42.0.0",
+    "dnspython>=2.6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/juraijmughal378-png/http-auditor-ultra"
+Repository = "https://github.com/juraijmughal378-png/http-auditor-ultra"
+"Bug Tracker" = "https://github.com/juraijmughal378-png/http-auditor-ultra/issues"
+Changelog = "https://github.com/juraijmughal378-png/http-auditor-ultra/releases"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.21.0",
+]
+
+[project.scripts]
+http-auditor-ultra = "http_auditor_ultra.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["http_auditor_ultra*"]
+
+[tool.setuptools.package-data]
+"http_auditor_ultra" = ["data/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
