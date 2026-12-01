@@ -1,215 +1,264 @@
-"""Port scanning, subdomain enumeration, and path discovery."""
+"""Network discovery: TCP port scan, subdomain enumeration (Certificate
+Transparency + wordlist), and path discovery with soft-404 calibration.
+
+Soft-404 calibration is the anti-false-positive core: before probing real
+paths we request random non-existent ones and learn the site's "not found"
+baseline (status, length, body hash). A probed path only counts as real when
+it differs materially from that baseline.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
+import secrets
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set
 
 import httpx
 
-from http_auditor_ultra.config import AuditorConfig
-from http_auditor_ultra.utils import check_tcp_port, extract_domain, load_wordlist, resolve_hostname
+from http_auditor_ultra.client import (
+    AuditClient,
+    USER_AGENT,
+    default_verify_context,
+    env_proxy_url,
+)
+from http_auditor_ultra.config import DEFAULT_PORTS
+from http_auditor_ultra.utils import Finding, body_digest, load_wordlist
 
 logger = logging.getLogger(__name__)
 
-_COMMON_SERVICES: Dict[int, str] = {
-    80: "HTTP",
-    443: "HTTPS",
-    8080: "HTTP-Proxy",
-    8443: "HTTPS-Alt",
-    8000: "HTTP-Alt",
-    8888: "HTTP-Alt2",
-    9443: "HTTPS-Alt2",
-    3000: "Node.js-Dev",
-    5000: "Flask-Dev",
-    9000: "PHP-FPM",
+_INTERESTING_STATUSES = {200, 201, 204, 301, 302, 307, 308, 401, 403}
+_SENSITIVE_PATHS = {
+    ".env", ".git/config", ".git/head", ".git/logs/head", "config.php",
+    "wp-config.php", "phpinfo.php", "info.php", ".svn/entries", "backup.zip",
+    "db.sql", "dump.sql", "server-status", "actuator", ".aws/credentials",
+    "settings.py", "web.config", "config.json",
 }
 
 
 @dataclass
+class Baseline:
+    """What a non-existent path looks like on this host."""
+
+    status: int
+    length: int
+    digest: str
+
+
+def path_is_real(baselines: list[Baseline], status: int, length: int,
+                 digest: str) -> bool:
+    """Decide whether a probed path is genuinely different from the 404 page.
+
+    Pure function — the calibration logic is unit-tested offline.
+    """
+    if status not in _INTERESTING_STATUSES:
+        return False
+    for base in baselines:
+        if status == base.status:
+            if digest == base.digest:
+                return False
+            if base.length > 0 and abs(length - base.length) / max(base.length, 1) < 0.05:
+                return False
+    return True
+
+
+async def calibrate_soft404(client: AuditClient, base_url: str) -> list[Baseline]:
+    """Fetch two random non-existent paths and record their shape."""
+    baselines: list[Baseline] = []
+    base = base_url.rstrip("/") + "/"
+    for _ in range(2):
+        probe = base + "hau-not-found-" + secrets.token_hex(8)
+        response = await client.get(probe)
+        if response is not None:
+            baselines.append(Baseline(
+                status=response.status_code,
+                length=len(response.content),
+                digest=body_digest(response.text),
+            ))
+    return baselines
+
+
+@dataclass
 class ScanResult:
-    host: str
-    port: int
-    open: bool
-    service: str = ""
-
-    def to_dict(self) -> Dict[str, object]:
-        return {"host": self.host, "port": self.port, "open": self.open, "service": self.service}
+    findings: list[Finding] = field(default_factory=list)
+    details: dict = field(default_factory=dict)
 
 
-@dataclass
-class SubdomainResult:
-    subdomain: str
-    resolved: Optional[str] = None
-    source: str = "dns"
+async def scan_ports(host: str, ports: list[int] | None = None,
+                     timeout: float = 3.0, concurrency: int = 50) -> ScanResult:
+    """Async TCP connect scan of common web ports."""
+    result = ScanResult()
+    targets = ports or DEFAULT_PORTS
+    semaphore = asyncio.Semaphore(concurrency)
+    open_ports: list[int] = []
 
-    def to_dict(self) -> Dict[str, object]:
-        return {"subdomain": self.subdomain, "resolved": self.resolved or "", "source": self.source}
-
-
-@dataclass
-class PathResult:
-    url: str
-    status_code: int
-    size: int = -1
-
-    def to_dict(self) -> Dict[str, object]:
-        return {"url": self.url, "status_code": self.status_code, "size": self.size}
-
-
-async def scan_ports(
-    host: str,
-    ports: List[int],
-    timeout: float = 2.0,
-    progress_callback: Optional[Callable[[int, int], Any]] = None,
-) -> List[ScanResult]:
-    """Scan a list of TCP ports on the given host."""
-    total = len(ports)
-    results: List[Optional[ScanResult]] = [None] * total
-    processed = 0
-
-    async def _scan_one(index: int, port: int) -> None:
-        nonlocal processed
-        is_open = await check_tcp_port(host, port, timeout)
-        service = _COMMON_SERVICES.get(port, "")
-        results[index] = ScanResult(host=host, port=port, open=is_open, service=service)
-        processed += 1
-        if progress_callback:
-            cb = progress_callback(processed, total)
-            if asyncio.iscoroutine(cb):
-                await cb
-
-    tasks = [asyncio.create_task(_scan_one(i, p)) for i, p in enumerate(ports)]
-    await asyncio.gather(*tasks, return_exceptions=True)
-    return [r for r in results if r is not None]
-
-
-async def enumerate_subdomains_dns(
-    domain: str,
-    wordlist: List[str],
-    max_concurrent: int = 20,
-    progress_callback: Optional[Callable[[int, int], Any]] = None,
-) -> List[SubdomainResult]:
-    """Enumerate subdomains via DNS brute-force."""
-    total = len(wordlist)
-    found: List[SubdomainResult] = []
-    processed = 0
-    sem = asyncio.Semaphore(max_concurrent)
-
-    async def _try_sub(sub: str) -> None:
-        nonlocal processed
-        async with sem:
-            fqdn = f"{sub}.{domain}"
-            ip = await resolve_hostname(fqdn)
-            processed += 1
-            if ip:
-                found.append(SubdomainResult(subdomain=fqdn, resolved=ip, source="dns"))
-            if progress_callback:
-                cb = progress_callback(processed, total)
-                if asyncio.iscoroutine(cb):
-                    await cb
-
-    tasks = [asyncio.create_task(_try_sub(sub)) for sub in wordlist]
-    await asyncio.gather(*tasks, return_exceptions=True)
-    return found
-
-
-async def enumerate_subdomains_ct(domain: str) -> List[SubdomainResult]:
-    """Enumerate subdomains via Certificate Transparency logs (crt.sh)."""
-    url = f"https://crt.sh/?q=%25.{domain}&output=json"
-    found: List[SubdomainResult] = []
-    seen: Set[str] = set()
-
-    try:
-        async with httpx.AsyncClient(
-            timeout=30.0,
-            headers={"User-Agent": "HTTP-Auditor-Ultra/2.0"},
-        ) as client:
-            resp = await client.get(url)
-            if resp.status_code == 200:
-                entries = resp.json()
-                for entry in entries:
-                    name = entry.get("name_value", "")
-                    for sub in name.split("\n"):
-                        sub = sub.strip().lower()
-                        if sub.endswith(f".{domain}") and sub not in seen:
-                            seen.add(sub)
-                            found.append(SubdomainResult(subdomain=sub, source="ct"))
-        logger.info("CT log enumeration found %d subdomains for %s", len(found), domain)
-    except Exception as exc:
-        logger.warning("CT log enumeration failed for %s: %s", domain, exc)
-
-    return found
-
-
-async def enumerate_subdomains(
-    domain: str,
-    config: AuditorConfig,
-    wordlist: List[str],
-    progress_callback: Optional[Callable[[int, int], Any]] = None,
-) -> List[SubdomainResult]:
-    """Full subdomain enumeration (DNS brute-force + CT logs)."""
-    logger.info("Starting subdomain enumeration for %s", domain)
-    seen_subdomains: Set[str] = set()
-    all_results: List[SubdomainResult] = []
-
-    dns_results = await enumerate_subdomains_dns(domain, wordlist, config.max_concurrent, progress_callback)
-    for r in dns_results:
-        if r.subdomain not in seen_subdomains:
-            seen_subdomains.add(r.subdomain)
-            all_results.append(r)
-
-    ct_results = await enumerate_subdomains_ct(domain)
-    for r in ct_results:
-        if r.subdomain not in seen_subdomains:
-            seen_subdomains.add(r.subdomain)
-            all_results.append(r)
-
-    logger.info("Subdomain enumeration complete: %d found for %s", len(all_results), domain)
-    return all_results
-
-
-async def discover_paths(
-    base_url: str,
-    wordlist: List[str],
-    config: AuditorConfig,
-    progress_callback: Optional[Callable[[int, int], Any]] = None,
-) -> List[PathResult]:
-    """Discover paths/directories via wordlist brute-force."""
-    total = len(wordlist)
-    found: List[PathResult] = []
-    processed = 0
-    sem = asyncio.Semaphore(config.max_concurrent)
-    base = base_url.rstrip("/")
-
-    async def _try_path(path: str) -> None:
-        nonlocal processed
-        async with sem:
-            url = f"{base}/{path.lstrip('/')}"
+    async def probe(port: int) -> None:
+        async with semaphore:
             try:
-                async with httpx.AsyncClient(
-                    timeout=httpx.Timeout(config.timeout),
-                    headers={"User-Agent": config.user_agent},
-                    verify=config.verify_ssl,
-                    follow_redirects=False,
-                ) as client:
-                    resp = await client.get(url)
-                    processed += 1
-                    if resp.status_code not in (404,):
-                        found.append(PathResult(url=url, status_code=resp.status_code, size=len(resp.content)))
-                    if progress_callback:
-                        cb = progress_callback(processed, total)
-                        if asyncio.iscoroutine(cb):
-                            await cb
-            except (httpx.HTTPError, OSError, asyncio.TimeoutError):
-                processed += 1
+                _, writer = await asyncio.wait_for(
+                    asyncio.open_connection(host, port), timeout=timeout
+                )
+                open_ports.append(port)
+                writer.close()
+            except (OSError, asyncio.TimeoutError):
+                pass
 
-    tasks = [asyncio.create_task(_try_path(p)) for p in wordlist]
-    await asyncio.gather(*tasks, return_exceptions=True)
+    await asyncio.gather(*(probe(p) for p in targets))
+    open_ports.sort()
+    result.details["open_ports"] = open_ports
+    for port in open_ports:
+        if port not in (80, 443):
+            result.findings.append(Finding(
+                module="scanner", title=f"Additional open port: {port}",
+                severity="info",
+                evidence=f"TCP connect to {host}:{port} succeeded.",
+                remediation="Confirm this service is intended to be public; "
+                            "restrict management ports by firewall/allow-list.",
+                confidence="high",
+            ))
+    return result
 
-    logger.info("Path discovery complete: %d paths found from %d attempts", len(found), total)
-    return found
+
+async def enumerate_subdomains(domain: str, wordlist_file: str | None = None,
+                               use_ct: bool = True,
+                               concurrency: int = 30) -> ScanResult:
+    """Subdomain enumeration via crt.sh plus wordlist DNS brute-force."""
+    result = ScanResult()
+    found: set[str] = set()
+
+    if use_ct:
+        try:
+            async with httpx.AsyncClient(
+                timeout=20.0, headers={"User-Agent": USER_AGENT},
+                trust_env=False, proxy=env_proxy_url(),
+                verify=default_verify_context(),
+            ) as http:
+                response = await http.get(
+                    f"https://crt.sh/?q=%25.{domain}&output=json"
+                )
+                if response.status_code == 200:
+                    for entry in response.json():
+                        for name in str(entry.get("name_value", "")).splitlines():
+                            name = name.strip().lower().lstrip("*.")
+                            if name.endswith(domain) and name != domain:
+                                found.add(name)
+        except Exception as exc:
+            logger.warning("crt.sh lookup failed for %s: %s", domain, exc)
+
+    words = load_wordlist(wordlist_file or "subdomains.txt")
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def resolves(name: str) -> bool:
+        async with semaphore:
+            try:
+                await asyncio.wait_for(
+                    asyncio.get_event_loop().getaddrinfo(name, None), timeout=5.0
+                )
+                return True
+            except (OSError, asyncio.TimeoutError):
+                return False
+
+    # Wildcard-DNS guard: if a random non-existent name resolves, the zone
+    # answers everything and wordlist hits are meaningless on their own.
+    wildcard = await resolves(f"hau-wildcard-{secrets.token_hex(6)}.{domain}")
+    result.details["wildcard_dns"] = wildcard
+
+    hits = await asyncio.gather(
+        *(resolves(f"{w}.{domain}") for w in words)
+    )
+    brute_forced = {f"{w}.{domain}" for w, ok in zip(words, hits) if ok}
+    if wildcard:
+        result.findings.append(Finding(
+            module="scanner",
+            title="Wildcard DNS detected — brute-force results unreliable",
+            severity="info",
+            evidence=f"A random non-existent subdomain of {domain} resolves; "
+                     f"{len(brute_forced)} wordlist name(s) also resolve but "
+                     "cannot be distinguished from the wildcard.",
+            remediation="Treat wordlist-only subdomains as unconfirmed where "
+                        "wildcard DNS is in use.",
+            confidence="high",
+        ))
+        result.details["brute_force_candidates"] = sorted(brute_forced)
+    else:
+        found |= brute_forced
+    result.details["subdomains"] = sorted(found)
+    if found:
+        result.findings.append(Finding(
+            module="scanner",
+            title=f"{len(found)} subdomain(s) discovered",
+            severity="info",
+            evidence=", ".join(sorted(found)[:15])
+                     + ("…" if len(found) > 15 else ""),
+            remediation="Review discovered subdomains for forgotten/staging "
+                        "services and dangling DNS records.",
+            confidence="medium",
+        ))
+    return result
+
+
+async def discover_paths(client: AuditClient, base_url: str,
+                         wordlist_file: str | None = None) -> ScanResult:
+    """Wordlist path discovery with soft-404 calibration."""
+    result = ScanResult()
+    baselines = await calibrate_soft404(client, base_url)
+    result.details["soft404_baselines"] = [
+        {"status": b.status, "length": b.length, "digest": b.digest}
+        for b in baselines
+    ]
+    words = load_wordlist(wordlist_file or "paths.txt")
+    base = base_url.rstrip("/") + "/"
+    discovered: list[dict] = []
+
+    async def probe(word: str) -> None:
+        response = await client.get(base + word)
+        if response is None:
+            return
+        length = len(response.content)
+        digest = body_digest(response.text)
+        if path_is_real(baselines, response.status_code, length, digest):
+            discovered.append({
+                "path": word,
+                "status": response.status_code,
+                "length": length,
+            })
+
+    await asyncio.gather(*(probe(w) for w in words))
+    discovered.sort(key=lambda d: d["path"])
+    result.details["discovered_paths"] = discovered
+
+    for item in discovered:
+        lowered = item["path"].lower()
+        if lowered in _SENSITIVE_PATHS and item["status"] == 200:
+            result.findings.append(Finding(
+                module="scanner",
+                title=f"Sensitive path exposed: /{item['path']}",
+                severity="medium",
+                evidence=f"GET /{item['path']} returned 200 with "
+                         f"{item['length']} bytes (differs from the soft-404 "
+                         "baseline).",
+                remediation="Remove the file from the web root or block access "
+                            "at the server/WAF level.",
+                confidence="high",
+            ))
+        elif item["status"] == 403:
+            result.findings.append(Finding(
+                module="scanner",
+                title=f"Path exists but is forbidden: /{item['path']}",
+                severity="info",
+                evidence=f"GET /{item['path']} returned 403.",
+                remediation="Confirm the access control is intentional.",
+                confidence="high",
+            ))
+    if discovered:
+        result.findings.append(Finding(
+            module="scanner",
+            title=f"{len(discovered)} path(s) discovered (soft-404 filtered)",
+            severity="info",
+            evidence=", ".join(
+                f"/{d['path']} [{d['status']}]" for d in discovered[:15]
+            ),
+            remediation="Review each discovered path for unintended exposure.",
+            confidence="high",
+        ))
+    return result
