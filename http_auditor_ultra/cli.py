@@ -227,7 +227,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="HTTP Auditor Ultra — advanced HTTP security auditing "
                     "for authorised assessments only.",
     )
-    parser.add_argument("target", help="Target URL/domain, a file of URLs, or '-' for stdin")
+    parser.add_argument("target", nargs="?", default=None,
+                        help="Target URL/domain, a file of URLs, or '-' for "
+                             "stdin. Omit it to open the interactive menu.")
     parser.add_argument("--timeout", type=float, default=None)
     parser.add_argument("--max-concurrent", type=int, default=None)
     parser.add_argument("--no-verify-ssl", action="store_true",
@@ -302,6 +304,10 @@ async def _run(args: argparse.Namespace) -> int:
         log_level=args.log_level,
     )
     setup_logging(config.log_level)
+
+    if args.target is None:
+        from http_auditor_ultra.menu import run_menu
+        return await run_menu(audit_target)
 
     targets = _load_targets(args.target)
     if not targets:
