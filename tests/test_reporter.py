@@ -34,7 +34,7 @@ def _target():
 
 def test_build_report_summary():
     report = build_report([_target()])
-    assert report["metadata"]["version"] == "5.2.0"
+    assert report["metadata"]["version"] == "5.3.0"
     assert report["summary"]["total_findings"] == 2
     assert report["summary"]["findings_by_severity"]["high"] == 1
     assert report["summary"]["findings_by_severity"]["info"] == 1

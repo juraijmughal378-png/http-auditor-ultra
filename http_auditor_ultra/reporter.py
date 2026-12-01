@@ -261,19 +261,28 @@ def _wrap(text: str, indent: str) -> list[str]:
                          subsequent_indent=indent) or [indent.rstrip()]
 
 
-def format_console(report: dict, *, color: bool = False) -> str:
-    """Render the full audit as a readable terminal report.
+def _box(lines: list[str], color: bool, code: str = "1") -> list[str]:
+    width = max(len(line) for line in lines) if lines else 0
+    top = "╔" + "═" * (width + 2) + "╗"
+    bottom = "╚" + "═" * (width + 2) + "╝"
+    body = [f"║ {line:<{width}} ║" for line in lines]
+    return [_paint(top, code, color), *body, _paint(bottom, code, color)]
 
-    Actionable severities (low and above) get a full block with evidence and
-    remediation; info findings are listed compactly, one line each.
+
+def format_console(report: dict, *, color: bool = False) -> str:
+    """Render the full audit as a styled terminal report.
+
+    Matches the interactive menu's look: boxed target header with the
+    score, severity sections with ruled headers, actionable findings
+    with evidence and remediation, info findings listed compactly.
     """
     meta = report.get("metadata", {})
     out: list[str] = []
-    out.append("=" * 72)
     out.append(_paint(
-        f"  HTTP AUDITOR ULTRA v{meta.get('version', __version__)}"
-        " — authorised security audit", "1", color))
-    out.append("=" * 72)
+        f"HTTP AUDITOR ULTRA v{meta.get('version', __version__)}"
+        " — AUDIT REPORT", "1;91", color))
+    out.append(_paint("For authorised security assessments only.", "90",
+                      color))
 
     for target in report.get("targets", []):
         findings = target.get("findings", [])
@@ -284,54 +293,52 @@ def format_console(report: dict, *, color: bool = False) -> str:
         score = target.get("score", 0)
         grade = target.get("grade", "F")
         grade_code = "92" if score >= 90 else "93" if score >= 60 else "91"
-
-        out.append("")
-        out.append(_paint(f"TARGET  {target.get('url', '')}", "1", color))
         status = target.get("status_code")
         http_v = target.get("http_version") or "?"
         http_label = http_v if str(http_v).upper().startswith("HTTP") \
             else f"HTTP {http_v}"
-        out.append(f"        status {status} · {http_label}")
-        out.append(
-            "        score  "
-            + _paint(f"{_score_bar(score)} {score}/100", grade_code, color)
-            + f"  grade {_paint(grade, grade_code, color)}")
-        counts = ", ".join(
-            f"{sev}={len(by_sev[sev])}" for sev in SEVERITIES if by_sev[sev])
-        out.append(f"        findings: {counts or 'none'}")
-        out.append("-" * 72)
+
+        out.append("")
+        header = [
+            f"TARGET   {target.get('url', '')}",
+            f"STATUS   {status} · {http_label}",
+            f"SCORE    {_score_bar(score)} {score}/100 (grade {grade})",
+        ]
+        out.extend(_box(header, color, grade_code))
 
         for sev in SEVERITIES:
             group = by_sev.get(sev, [])
             if not group:
                 continue
             label, code = _SEV_STYLE[sev]
+            out.append("")
+            out.append(_paint(f"━━━ [{label}] ({len(group)}) "
+                              + "━" * max(3, 58 - len(label)), code, color))
             if sev == "info":
-                out.append(_paint(f"[{label}]", code, color))
                 for finding in group:
                     out.append(f"  · [{finding.get('module', '')}] "
                                f"{finding.get('title', '')}")
                 continue
             for finding in group:
                 out.append(
-                    _paint(f"[{label}]", code, color)
+                    _paint("  ✗", code, color)
                     + f" [{finding.get('module', '')}] "
                       f"{finding.get('title', '')}")
                 evidence = (finding.get("evidence") or "").strip()
                 if evidence:
-                    out.extend(_wrap(f"Evidence: {evidence}", "    "))
+                    out.extend(_wrap(f"Evidence: {evidence}", "      "))
                 remediation = (finding.get("remediation") or "").strip()
                 if remediation:
-                    out.extend(_wrap(f"Fix: {remediation}", "    "))
-                out.append("")
+                    out.extend(_wrap(f"Fix: {remediation}", "      "))
 
     summary = report.get("summary", {})
     by_sev_total = summary.get("findings_by_severity", {})
     total = summary.get("total_findings", 0)
-    out.append("=" * 72)
     parts = ", ".join(f"{sev}={by_sev_total.get(sev, 0)}"
                       for sev in SEVERITIES if by_sev_total.get(sev, 0))
-    out.append(f"SUMMARY  {summary.get('targets', 0)} target(s) · "
-               f"{total} finding(s)" + (f" · {parts}" if parts else ""))
-    out.append("=" * 72)
+    out.append("")
+    out.extend(_box([
+        f"SUMMARY  {summary.get('targets', 0)} target(s) · "
+        f"{total} finding(s)" + (f" · {parts}" if parts else ""),
+    ], color))
     return "\n".join(out)
