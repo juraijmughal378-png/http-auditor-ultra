@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?style=flat-square&logo=python)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-110%20passed-brightgreen?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-114%20passed-brightgreen?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-5.3.0-orange?style=flat-square)
 
 ---
@@ -169,7 +169,7 @@ The client identifies itself (`User-Agent: HTTP-Auditor-Ultra/5.0 (+authorized-a
 ```bash
 pip install -e ".[dev]"
 pytest -q
-# 110 passed
+# 114 passed
 ```
 
 The suite runs fully offline (respx-mocked HTTP, injected DNS fetchers, pure-function coverage of the CSP scorer, cookie rules, SPF counting, soft-404 calibration, CVSS math, diffing, SARIF shape and exit codes).
