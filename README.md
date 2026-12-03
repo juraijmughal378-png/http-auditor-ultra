@@ -6,6 +6,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 ![Tests](https://img.shields.io/badge/Tests-114%20passed-brightgreen?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-5.3.0-orange?style=flat-square)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24779166.svg)](https://doi.org/10.5281/zenodo.24779166)
 
 ---
 
