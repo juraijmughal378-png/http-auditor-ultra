@@ -17,14 +17,7 @@ flowchart LR
 
 <p align="center"><a href="https://github.com/juraijmughal378-png/http-auditor-ultra"><img height="150" src="https://github-readme-stats.vercel.app/api/pin/?username=juraijmughal378-png&repo=http-auditor-ultra&theme=tokyonight&hide_border=true" alt="Repo stats"></a> <img height="150" src="https://github-readme-stats.vercel.app/api/top-langs/?username=juraijmughal378-png&layout=compact&theme=tokyonight&hide_border=true" alt="Top languages"></p>
 
-```ansi
-[1;36m$ http-auditor-ultra https://example.com[0m
-
-  [1;32mscore[0m   <0-100>  [████░░░░░░]  grade <A-F>
-  [1;31mHIGH[0m    <finding>  →  evidence + remediation
-  [1;33mMEDIUM[0m  <finding>  →  evidence + remediation
-  [1;34mINFO[0m    <finding>  →  evidence + remediation
-```
+<p align="center"><img src="docs/demo.png" width="800" alt="HTTP Auditor Ultra terminal menu"></p>
 
 > [!IMPORTANT]
 > 🚦 **Status:** v5.3.0 on `master`, 114 tests passing. PyPI is still v4.0.0 — install from source for v5.3.0.
