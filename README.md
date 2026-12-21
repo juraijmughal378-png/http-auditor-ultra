@@ -2,18 +2,14 @@
 
 <p align="center"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=18&duration=2600&pause=900&color=00FF9D&center=true&vCenter=true&width=640&lines=Presence+checks+are+cheap.;Findings+need+evidence+and+a+fix.;The+scanner+proposes.+The+evidence+disposes." alt="Typing SVG"></p>
 
-<p align="center">
-  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-red?style=for-the-badge&logo=opensourceinitiative&logoColor=white"></a>
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=FFD43B">
-  <img alt="Version 5.3.0" src="https://img.shields.io/badge/Version-5.3.0-orange?style=for-the-badge&logo=semanticrelease&logoColor=white">
-  <img alt="Tests 114 passed" src="https://img.shields.io/badge/Tests-114%20passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white">
-</p>
-<p align="center">
-  <a href="https://doi.org/10.5281/zenodo.24779166"><img alt="DOI" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24779166-blue?style=for-the-badge&logo=zenodo&logoColor=white"></a>
-  <a href="https://github.com/juraijmughal378-png/http-auditor-ultra/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/juraijmughal378-png/http-auditor-ultra?style=for-the-badge&color=yellow&logo=github&logoColor=black"></a>
-  <img alt="SARIF 2.1.0" src="https://img.shields.io/badge/Reports-JSON%20%7C%20HTML%20%7C%20SARIF-purple?style=for-the-badge">
-  <img alt="Authorised only" src="https://img.shields.io/badge/Authorised%20targets-ONLY-critical?style=for-the-badge&logo=shield&logoColor=white">
-</p>
+<p align="center"><code>🌐 Target URL</code> ➔ <code>🛡️ Audit</code> ➔ <code>🎯 Score 0–100</code> ➔ <code>📊 Evidence + fix</code></p>
+
+| 🏷️ | 🏷️ |
+|---|---|
+| <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-red?style=for-the-badge&logo=opensourceinitiative&logoColor=white"></a> | <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=FFD43B"> |
+| <img alt="Version 5.3.0" src="https://img.shields.io/badge/Version-5.3.0-orange?style=for-the-badge&logo=semanticrelease&logoColor=white"> | <img alt="Tests 114 passed" src="https://img.shields.io/badge/Tests-114%20passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white"> |
+| <a href="https://doi.org/10.5281/zenodo.24779166"><img alt="DOI" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24779166-blue?style=for-the-badge&logo=zenodo&logoColor=white"></a> | <a href="https://github.com/juraijmughal378-png/http-auditor-ultra/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/juraijmughal378-png/http-auditor-ultra?style=for-the-badge&color=yellow&logo=github&logoColor=black"></a> |
+| <img alt="SARIF 2.1.0" src="https://img.shields.io/badge/Reports-JSON%20%7C%20HTML%20%7C%20SARIF-purple?style=for-the-badge"> | <img alt="Authorised only" src="https://img.shields.io/badge/Authorised%20targets-ONLY-critical?style=for-the-badge&logo=shield&logoColor=white"> |
 
 ```ansi
 [1;36m$ http-auditor-ultra https://example.com[0m
@@ -24,6 +20,7 @@
   [1;34mINFO[0m    <finding>  →  evidence + remediation
 ```
 
+> [!IMPORTANT]
 > 🚦 **Status:** v5.3.0 on `master`, 114 tests passing. PyPI is still v4.0.0 — install from source for v5.3.0.
 
 ## 🤔 Why
@@ -60,7 +57,9 @@ pip install -e .          # Python 3.11+
 http-auditor-ultra https://example.com
 ```
 
-No arguments → interactive menu. Reports and active modules:
+No arguments → interactive menu.
+
+<details><summary>📊 Reports, active modules & CI gate</summary>
 
 ```bash
 http-auditor-ultra https://example.com \
@@ -77,6 +76,7 @@ http-auditor-ultra https://staging.example.com \
   --sarif results.sarif --fail-on high
 # exit 0 = clean · 1 = findings · 2 = error
 ```
+</details>
 
 ## 🎯 Scoring
 
@@ -88,6 +88,9 @@ against RFC 9116. CVE matches stay labelled *version-inferred* —
 a banner version is a lead, not proof.
 
 ## 🧭 Guardrails
+
+> [!WARNING]
+> Scan only targets you own or have written permission to test.
 
 - ✅ **Authorised targets only** — written permission before scanning.
 - 🎛️ **Active modules are opt-in** — CORS, ports and paths send probes.
