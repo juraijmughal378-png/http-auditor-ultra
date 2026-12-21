@@ -1,51 +1,56 @@
-<h1 align="center">HTTP AUDITOR ULTRA</h1>
+<p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f2027,50:203a43,100:2c5364&height=170&section=header&text=HTTP%20AUDITOR%20ULTRA&fontSize=42&fontColor=00ff9d&animation=fadeIn&fontAlignY=38&desc=Evidence-first%20HTTP%20security%20auditing&descAlignY=58&descColor=ffffff" alt="HTTP Auditor Ultra"></p>
 
-<p align="center"><b>Evidence-first HTTP security auditing.</b><br>
-Presence checks are cheap. Findings need evidence and a fix.</p>
+<p align="center"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=18&duration=2600&pause=900&color=00FF9D&center=true&vCenter=true&width=640&lines=Presence+checks+are+cheap.;Findings+need+evidence+and+a+fix.;The+scanner+proposes.+The+evidence+disposes." alt="Typing SVG"></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-red"></a>
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.11+-3776AB">
-  <img alt="Version" src="https://img.shields.io/badge/Version-5.3.0-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-114%20passed-brightgreen">
-  <a href="https://doi.org/10.5281/zenodo.24779166"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24779166.svg"></a>
-  <a href="https://github.com/juraijmughal378-png/http-auditor-ultra/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/juraijmughal378-png/http-auditor-ultra?style=flat&color=yellow"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-red?style=for-the-badge&logo=opensourceinitiative&logoColor=white"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=FFD43B">
+  <img alt="Version 5.3.0" src="https://img.shields.io/badge/Version-5.3.0-orange?style=for-the-badge&logo=semanticrelease&logoColor=white">
+  <img alt="Tests 114 passed" src="https://img.shields.io/badge/Tests-114%20passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white">
+</p>
+<p align="center">
+  <a href="https://doi.org/10.5281/zenodo.24779166"><img alt="DOI" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24779166-blue?style=for-the-badge&logo=zenodo&logoColor=white"></a>
+  <a href="https://github.com/juraijmughal378-png/http-auditor-ultra/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/juraijmughal378-png/http-auditor-ultra?style=for-the-badge&color=yellow&logo=github&logoColor=black"></a>
+  <img alt="SARIF 2.1.0" src="https://img.shields.io/badge/Reports-JSON%20%7C%20HTML%20%7C%20SARIF-purple?style=for-the-badge">
+  <img alt="Authorised only" src="https://img.shields.io/badge/Authorised%20targets-ONLY-critical?style=for-the-badge&logo=shield&logoColor=white">
 </p>
 
-```text
-$ http-auditor-ultra https://example.com
+```ansi
+[1;36m$ http-auditor-ultra https://example.com[0m
 
-  score   <0-100>  [████░░░░░░]  grade <A-F>
-  HIGH    <finding>  →  evidence + remediation
-  MEDIUM  <finding>  →  evidence + remediation
+  [1;32mscore[0m   <0-100>  [████░░░░░░]  grade <A-F>
+  [1;31mHIGH[0m    <finding>  →  evidence + remediation
+  [1;33mMEDIUM[0m  <finding>  →  evidence + remediation
+  [1;34mINFO[0m    <finding>  →  evidence + remediation
 ```
 
-> **Status:** v5.3.0 on `master`, 114 tests passing. PyPI is still v4.0.0 — install from source for v5.3.0.
+> 🚦 **Status:** v5.3.0 on `master`, 114 tests passing. PyPI is still v4.0.0 — install from source for v5.3.0.
 
-## Why
+## 🤔 Why
 
 Another header checker? This one parses the CSP directive by directive,
 probes CORS with hostile origins, calibrates against the target's own
 soft-404 behaviour before discovering paths, and labels every CVE match
 *version-inferred* — because banners lie.
 
-**The scanner proposes. The evidence disposes.**
+**🐉 The scanner proposes. The evidence disposes.**
 
-## Features
+## ✨ Features
 
-- **Headers** — 0–100 score + grade; deep CSP, HSTS, XCTO, clickjacking,
-  Referrer-Policy, COOP/COEP/CORP, Permissions-Policy, cache rules
-- **Cookies** — Secure/HttpOnly/SameSite, prefix violations, lifetimes
-- **CORS** *(opt-in)* — hostile-Origin probes: evil / `null` / lookalike
-- **TLS** — version/cipher, weak protocols, certificate assessment
-- **DNS & email** — SPF, DMARC, DKIM, CAA, MTA-STS, TLS-RPT
-- **Well-known** — security.txt, robots.txt, sitemap, SRI, mixed content
-- **Fingerprint** — 60+ WAF signatures, tech stack with versions
-- **Discovery** *(opt-in)* — ports, subdomains, soft-404-calibrated paths
-- **CVE** *(opt-in)* — OSV.dev matching + CISA KEV flags, version-inferred
-- **Reports** — JSON, CSV, dark HTML dashboard, SARIF 2.1.0, scan diffing
+| | Module | What it checks |
+|---|---|---|
+| 🛡️ | **Headers** | 0–100 score + grade; deep CSP, HSTS, XCTO, clickjacking, Referrer-Policy, COOP/COEP/CORP, Permissions-Policy, cache rules |
+| 🍪 | **Cookies** | Secure/HttpOnly/SameSite, prefix violations, lifetimes |
+| 🌐 | **CORS** *(opt-in)* | Hostile-Origin probes: evil / `null` / lookalike |
+| 🔐 | **TLS** | Version/cipher, weak protocols, certificate assessment |
+| 📧 | **DNS & email** | SPF, DMARC, DKIM, CAA, MTA-STS, TLS-RPT |
+| 📄 | **Well-known** | security.txt, robots.txt, sitemap, SRI, mixed content |
+| 🧬 | **Fingerprint** | 60+ WAF signatures, tech stack with versions |
+| 🔎 | **Discovery** *(opt-in)* | Ports, subdomains, soft-404-calibrated paths |
+| ⚠️ | **CVE** *(opt-in)* | OSV.dev matching + CISA KEV flags, version-inferred |
+| 📊 | **Reports** | JSON, CSV, dark HTML dashboard, SARIF 2.1.0, scan diffing |
 
-## Quickstart
+## 🚀 Quickstart
 
 ```bash
 git clone https://github.com/juraijmughal378-png/http-auditor-ultra.git
@@ -73,7 +78,7 @@ http-auditor-ultra https://staging.example.com \
 # exit 0 = clean · 1 = findings · 2 = error
 ```
 
-## Scoring
+## 🎯 Scoring
 
 Earned, not ticked. CSP is scored directive-by-directive:
 `unsafe-inline` −20, `unsafe-eval` −10, Report-Only counts as missing,
@@ -82,19 +87,21 @@ RFC 7208 10-lookup limit, DMARC on policy strength, security.txt
 against RFC 9116. CVE matches stay labelled *version-inferred* —
 a banner version is a lead, not proof.
 
-## Guardrails
+## 🧭 Guardrails
 
-- **Authorised targets only** — written permission before scanning.
-- **Active modules are opt-in** — CORS, ports and paths send probes.
-- **Honest identity** — clear User-Agent, 429/`Retry-After` backoff,
+- ✅ **Authorised targets only** — written permission before scanning.
+- 🎛️ **Active modules are opt-in** — CORS, ports and paths send probes.
+- 🪪 **Honest identity** — clear User-Agent, 429/`Retry-After` backoff,
   configurable rate limiting.
 
-## Author
+## 👤 Author
 
-**Juraij Sadaqat** — Web Application Penetration Tester | CEH
+**🐉 Juraij Sadaqat** — Web Application Penetration Tester | CEH
 [GitHub](https://github.com/juraijmughal378-png) ·
 [Portfolio](https://juraijmughal378-png.github.io/juraij-cyber-portfolio/)
 
-## Licence
+## 📜 Licence
 
 MIT — see [LICENSE](LICENSE).
+
+<p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=90&section=footer" alt="footer"></p>
