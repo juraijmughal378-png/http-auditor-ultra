@@ -96,7 +96,7 @@ SPF vs RFC 7208 lookup limit, DMARC policy strength, security.txt vs RFC 9116.
 
 <p align="center"><a href="https://github.com/juraijmughal378-png"><img src="https://github.com/juraijmughal378-png.png?size=80" width="70" alt="Juraij Sadaqat"></a> <a href="https://github.com/Capt-Nouman"><img src="https://github.com/Capt-Nouman.png?size=80" width="70" alt="Capt-Nouman"></a></p>
 
-<p align="center">🐉 <b><a href="https://github.com/juraijmughal378-png">Juraij Sadaqat</a></b> — author, Web Application Penetration Tester | CEH · <a href="https://juraijmughal378-png.github.io/juraij-cyber-portfolio/">Portfolio</a><br>🤝 <b><a href="https://github.com/Capt-Nouman">Capt-Nouman</a></b> — collaborator invite sent, acceptance pending</p>
+<p align="center">🐉 <b><a href="https://github.com/juraijmughal378-png">Juraij Sadaqat</a></b> — author, Web Application Penetration Tester | CEH · <a href="https://juraijmughal378-png.github.io/juraij-cyber-portfolio/">Portfolio</a><br>🤝 <b><a href="https://github.com/Capt-Nouman">Capt-Nouman</a></b> — collaborator</p>
 
 ## 📜 Licence
 
