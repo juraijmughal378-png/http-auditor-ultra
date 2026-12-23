@@ -102,6 +102,6 @@ SPF vs RFC 7208 lookup limit, DMARC policy strength, security.txt vs RFC 9116.
 
 MIT — see [LICENSE](LICENSE).
 
-<p align="center"><img src="https://github-readme-activity-graph.vercel.app/graph?username=juraijmughal378-png&theme=tokyo-night&hide_border=true&area=true" alt="Contribution activity"></p>
+<p align="center"><img src="https://streak-stats.demolab.com/?user=juraijmughal378-png&theme=tokyonight&hide_border=true" alt="Contribution streak"></p>
 
 <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=90&section=footer" alt="footer"></p>
